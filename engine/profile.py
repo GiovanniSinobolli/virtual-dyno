@@ -42,6 +42,12 @@ class EngineProfile:
     mbt_map: Table2D  # best-torque spark advance, degrees BTDC
     knock_margin_deg: float
     wot_lean_limit_lambda: float
+    gear_ratios: list
+    final_drive: float
+    tire_radius_m: float
+    mass_kg: float
+    cda_m2: float
+    shift_rpm: float
     targets: dict = field(default_factory=dict)  # published figures, used by tests
 
     def active_cam(self, rpm):
@@ -87,5 +93,11 @@ def load_profile(path):
         mbt_map=_table(raw["mbt_map"]),
         knock_margin_deg=float(raw["protection"]["knock_margin_deg"]),
         wot_lean_limit_lambda=float(raw["protection"]["wot_lean_limit_lambda"]),
+        gear_ratios=[float(g) for g in raw["drivetrain"]["gear_ratios"]],
+        final_drive=float(raw["drivetrain"]["final_drive"]),
+        tire_radius_m=float(raw["drivetrain"]["tire_radius_m"]),
+        mass_kg=float(raw["drivetrain"]["mass_kg"]),
+        cda_m2=float(raw["drivetrain"]["cda_m2"]),
+        shift_rpm=float(raw["drivetrain"]["shift_rpm"]),
         targets=raw.get("targets", {}),
     )

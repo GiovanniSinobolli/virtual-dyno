@@ -22,6 +22,15 @@ protection:
   knock_margin_deg: 3.0         # spark this far past best-torque advance risks knock
   wot_lean_limit_lambda: 1.05   # leaner than this at high load risks knock
 
+# Drivetrain: turns engine torque into road speed. Approximate, for the learning model.
+drivetrain:
+  gear_ratios: [3.23, 2.105, 1.458, 1.107, 0.848]
+  final_drive: 4.40
+  tire_radius_m: 0.2975
+  mass_kg: 1100
+  cda_m2: 0.64        # drag coefficient x frontal area
+  shift_rpm: 7800     # automatic upshift point
+
 # Cams: the one with the highest from_rpm <= current rpm is active.
 # Low cam from 0, high cam (VTEC) from the crossover RPM.
 cams:
