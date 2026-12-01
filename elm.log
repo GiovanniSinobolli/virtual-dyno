@@ -1005,3 +1005,132 @@
 2026-12-01 16:56:08,990  root       read_from_device ERROR    Error while reading from network: [WinError 10053] An established connection was aborted by the software in your host machine
 2026-12-01 16:56:08,990  root       terminate       DEBUG    Cannot close file descriptors.
 2026-12-01 16:56:08,990  root       terminate       DEBUG    Terminated.
+2026-12-01 16:57:31,881  root       run             INFO     
+
+ELM327 OBD-II adapter emulator v4.0.0 started at TCP/IP network port 35000.
+
+2026-12-01 16:57:31,885  root       accept_connection DEBUG    Waiting for connection at TCP/IP network port 35000.
+2026-12-01 16:57:59,966  root       accept_connection DEBUG    Connected by ('127.0.0.1', 50051)
+2026-12-01 16:57:59,966  root       run             DEBUG    Received 'ATZ'
+2026-12-01 16:57:59,966  root       handle_request  DEBUG    Handling: 'ATZ', header '7E0', ECU '7E0'
+2026-12-01 16:57:59,966  root       handle_request  DEBUG    Instantiating ECU task "Default ECU Task module" for ECU "7E0"
+2026-12-01 16:57:59,968  root       handle_request  DEBUG    Description: AT RESET, PID AT_RESET (ATZ)
+2026-12-01 16:57:59,968  root       reset           DEBUG    Resetting counters and sleeping for 0.5 seconds
+2026-12-01 16:58:00,469  root       <module>        DEBUG    Reset and sleep 0.5 seconds
+2026-12-01 16:58:00,469  root       handle_response DEBUG    Processing: '<writeln>\r\rELM327 v1.5</writeln>'
+2026-12-01 16:58:00,471  root       handle_response DEBUG    Write: '\r\rELM327 v1.5\r\r>'
+2026-12-01 16:58:00,471  root       run             DEBUG    Received 'ATE0'
+2026-12-01 16:58:00,471  root       handle_request  DEBUG    Handling: 'ATE0', header '7E0', ECU '7E0'
+2026-12-01 16:58:00,471  root       handle_request  DEBUG    Description: AT ECHO, PID AT_ECHO (ATE0)
+2026-12-01 16:58:00,471  root       <module>        DEBUG    set ECHO ON/OFF : False
+2026-12-01 16:58:00,472  root       handle_response DEBUG    Processing: '<writeln>OK</writeln>'
+2026-12-01 16:58:00,472  root       handle_response DEBUG    Write: 'OK\r\r>'
+2026-12-01 16:58:00,967  root       run             DEBUG    Received '0100'
+2026-12-01 16:58:00,967  root       handle_request  DEBUG    Handling: '0100', header '7E0', ECU '7E0'
+2026-12-01 16:58:00,967  root       handle_request  DEBUG    Description: Supported PIDS_A [01-20], PID ELM_PIDS_A (0100)
+2026-12-01 16:58:00,967  root       handle_response DEBUG    Processing: '<string>SEARCHING...</string><exec>time.sleep(1.5)</exec><writeln></writeln><header>7E8</header><size>06</size><data>41 00 BE 3F A8 13</data>'
+2026-12-01 16:58:00,967  root       handle_response DEBUG    Write: 'SEARCHING...'
+2026-12-01 16:58:02,468  root       handle_response DEBUG    Evaluated command: time.sleep(1.5) -> None
+2026-12-01 16:58:02,468  root       handle_response DEBUG    Write: '\r41 00 BE 3F A8 13 \r\r>'
+2026-12-01 16:58:02,469  root       run             DEBUG    Received '010C'
+2026-12-01 16:58:02,469  root       handle_request  DEBUG    Handling: '010C', header '7E0', ECU '7E0'
+2026-12-01 16:58:02,469  root       handle_request  DEBUG    Description: Engine RPM, PID RPM (010C)
+2026-12-01 16:58:02,469  root       handle_response DEBUG    Processing: '<header>7E8</header><size>04</size><data>41 0C 14 5F</data>'
+2026-12-01 16:58:02,469  root       handle_response DEBUG    Write: '41 0C 14 5F \r\r>'
+2026-12-01 16:58:02,472  root       read_from_device WARNING  Session terminated by the client.
+2026-12-01 16:58:02,472  root       reset           DEBUG    Resetting counters and sleeping for 0 seconds
+2026-12-01 16:58:02,472  root       accept_connection DEBUG    Waiting for connection at TCP/IP network port 35000.
+2026-12-01 17:00:13,552  root       accept_connection DEBUG    Connected by ('127.0.0.1', 50085)
+2026-12-01 17:00:13,576  root       run             DEBUG    Received 'ATZ'
+2026-12-01 17:00:13,576  root       handle_request  DEBUG    Handling: 'ATZ', header '7E0', ECU '7E0'
+2026-12-01 17:00:13,576  root       handle_request  DEBUG    Description: AT RESET, PID AT_RESET (ATZ)
+2026-12-01 17:00:13,576  root       reset           DEBUG    Resetting counters and sleeping for 0.5 seconds
+2026-12-01 17:00:14,076  root       <module>        DEBUG    Reset and sleep 0.5 seconds
+2026-12-01 17:00:14,076  root       handle_response DEBUG    Processing: '<writeln>\r\rELM327 v1.5</writeln>'
+2026-12-01 17:00:14,077  root       handle_response DEBUG    Write: '\r\rELM327 v1.5\r\r>'
+2026-12-01 17:00:14,577  root       run             DEBUG    Received 'ATE0'
+2026-12-01 17:00:14,577  root       handle_request  DEBUG    Handling: 'ATE0', header '7E0', ECU '7E0'
+2026-12-01 17:00:14,578  root       handle_request  DEBUG    Description: AT ECHO, PID AT_ECHO (ATE0)
+2026-12-01 17:00:14,578  root       <module>        DEBUG    set ECHO ON/OFF : False
+2026-12-01 17:00:14,578  root       handle_response DEBUG    Processing: '<writeln>OK</writeln>'
+2026-12-01 17:00:14,578  root       handle_response DEBUG    Write: 'OK\r\r>'
+2026-12-01 17:00:14,578  root       run             DEBUG    Received 'ATH1'
+2026-12-01 17:00:14,578  root       handle_request  DEBUG    Handling: 'ATH1', header '7E0', ECU '7E0'
+2026-12-01 17:00:14,578  root       handle_request  DEBUG    Description: AT HEADERS, PID AT_USE_HEADERS (ATH1)
+2026-12-01 17:00:14,579  root       <module>        DEBUG    set HEADERS ON/OFF : True
+2026-12-01 17:00:14,579  root       handle_response DEBUG    Processing: '<writeln>OK</writeln>'
+2026-12-01 17:00:14,579  root       handle_response DEBUG    Write: 'OK\r\r>'
+2026-12-01 17:00:14,579  root       run             DEBUG    Received 'ATL0'
+2026-12-01 17:00:14,579  root       handle_request  DEBUG    Handling: 'ATL0', header '7E0', ECU '7E0'
+2026-12-01 17:00:14,579  root       handle_request  DEBUG    Description: AT LINEFEEDS, PID AT_LINEFEEDS (ATL0)
+2026-12-01 17:00:14,579  root       <module>        DEBUG    set LINEFEEDS ON/OFF : False
+2026-12-01 17:00:14,580  root       handle_response DEBUG    Processing: '<writeln>OK</writeln>'
+2026-12-01 17:00:14,580  root       handle_response DEBUG    Write: 'OK\r\r>'
+2026-12-01 17:00:14,580  root       run             DEBUG    Received 'AT RV'
+2026-12-01 17:00:14,580  root       handle_request  DEBUG    Handling: 'ATRV', header '7E0', ECU '7E0'
+2026-12-01 17:00:14,580  root       handle_request  DEBUG    Description: AT read volt, PID AT_R_VOLT (ATRV)
+2026-12-01 17:00:14,580  root       <module>        DEBUG    Volt = 13.1
+2026-12-01 17:00:14,580  root       handle_response DEBUG    Processing: '<string>13.1</string><writeln>V</writeln>'
+2026-12-01 17:00:14,580  root       handle_response DEBUG    Write: '13.1V\r\r>'
+2026-12-01 17:00:14,581  root       run             DEBUG    Received 'ATSP0'
+2026-12-01 17:00:14,581  root       handle_request  DEBUG    Handling: 'ATSP0', header '7E0', ECU '7E0'
+2026-12-01 17:00:14,581  root       handle_request  DEBUG    Description: AT PROTO, PID AT_PROTO (ATSP0)
+2026-12-01 17:00:14,581  root       <module>        DEBUG    set PROTO 0
+2026-12-01 17:00:14,581  root       handle_response DEBUG    Processing: '<writeln>OK</writeln>'
+2026-12-01 17:00:14,581  root       handle_response DEBUG    Write: 'OK\r\r>'
+2026-12-01 17:00:15,585  root       run             DEBUG    Received '0100'
+2026-12-01 17:00:15,585  root       handle_request  DEBUG    Handling: '0100', header '7E0', ECU '7E0'
+2026-12-01 17:00:15,585  root       handle_request  DEBUG    UDS P3 timer expired: running stop() method for ECU task "Default ECU Task module", ECU="7E0".
+2026-12-01 17:00:15,585  root       handle_request  DEBUG    Description: Supported PIDS_A [01-20], PID ELM_PIDS_A (0100)
+2026-12-01 17:00:15,585  root       handle_response DEBUG    Processing: '<string>SEARCHING...</string><exec>time.sleep(1.5)</exec><writeln></writeln><header>7E8</header><size>06</size><data>41 00 BE 3F A8 13</data>'
+2026-12-01 17:00:15,585  root       handle_response DEBUG    Write: 'SEARCHING...'
+2026-12-01 17:00:17,085  root       handle_response DEBUG    Evaluated command: time.sleep(1.5) -> None
+2026-12-01 17:00:17,085  root       handle_response DEBUG    Write: '\r7E8 06 41 00 BE 3F A8 13 \r\r>'
+2026-12-01 17:00:17,086  root       run             DEBUG    Received 'ATDPN'
+2026-12-01 17:00:17,086  root       handle_request  DEBUG    Handling: 'ATDPN', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,086  root       handle_request  DEBUG    Description: AT Display Protocol Number, PID AT_DESCRIBE_PROTO_N (ATDPN)
+2026-12-01 17:00:17,587  root       handle_response DEBUG    Processing: '<writeln>A6</writeln>'
+2026-12-01 17:00:17,587  root       handle_response DEBUG    Write: 'A6\r\r>'
+2026-12-01 17:00:17,589  root       run             DEBUG    Received '0100'
+2026-12-01 17:00:17,589  root       handle_request  DEBUG    Handling: '0100', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,589  root       handle_request  DEBUG    Description: Supported PIDS_A [01-20], PID ELM_PIDS_A (0100)
+2026-12-01 17:00:17,589  root       handle_response DEBUG    Processing: '<header>7E8</header><size>06</size><data>41 00 BE 3F A8 13</data>'
+2026-12-01 17:00:17,589  root       handle_response DEBUG    Write: '7E8 06 41 00 BE 3F A8 13 \r\r>'
+2026-12-01 17:00:17,591  root       run             DEBUG    Received '0120'
+2026-12-01 17:00:17,591  root       handle_request  DEBUG    Handling: '0120', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,591  root       handle_request  DEBUG    Description: Supported PIDS_B [21-40], PID ELM_PIDS_B (0120)
+2026-12-01 17:00:17,591  root       handle_response DEBUG    Processing: '<header>7E8</header><size>06</size><data>41 20 90 1F F0 15</data>'
+2026-12-01 17:00:17,592  root       handle_response DEBUG    Write: '7E8 06 41 20 90 1F F0 15 \r\r>'
+2026-12-01 17:00:17,592  root       run             DEBUG    Received '0140'
+2026-12-01 17:00:17,592  root       handle_request  DEBUG    Handling: '0140', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,593  root       handle_request  DEBUG    Description: Supported PIDS_C [41-60], PID ELM_PIDS_C (0140)
+2026-12-01 17:00:17,593  root       handle_response DEBUG    Processing: '<header>7E8</header><size>06</size><data>41 40 7A 1C 80 21</data>'
+2026-12-01 17:00:17,593  root       handle_response DEBUG    Write: '7E8 06 41 40 7A 1C 80 21 \r\r>'
+2026-12-01 17:00:17,593  root       run             DEBUG    Received '0600'
+2026-12-01 17:00:17,593  root       handle_request  DEBUG    Handling: '0600', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,593  root       handle_request  DEBUG    Description: MIDS_A, PID ELM_MIDS_A (0600)
+2026-12-01 17:00:17,594  root       handle_response DEBUG    Processing: '<pos_answer>C0 00 00 01</pos_answer>'
+2026-12-01 17:00:17,594  root       handle_response DEBUG    Write: '7E8 05 46 C0 00 00 01 \r\r>'
+2026-12-01 17:00:17,594  root       run             DEBUG    Received '0900'
+2026-12-01 17:00:17,594  root       handle_request  DEBUG    Handling: '0900', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,594  root       handle_request  DEBUG    Description: PIDS_9A, PID ELM_PIDS_9A (0900)
+2026-12-01 17:00:17,595  root       handle_response DEBUG    Processing: '<header>7E8</header><size>06</size><data>49 00 F5 60 00 00</data>'
+2026-12-01 17:00:17,595  root       handle_response DEBUG    Write: '7E8 06 49 00 F5 60 00 00 \r\r>'
+2026-12-01 17:00:17,596  root       run             DEBUG    Received '010C'
+2026-12-01 17:00:17,596  root       handle_request  DEBUG    Handling: '010C', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,596  root       handle_request  DEBUG    Description: Engine RPM, PID RPM (010C)
+2026-12-01 17:00:17,596  root       handle_response DEBUG    Processing: '<header>7E8</header><size>04</size><data>41 0C 00 00</data>'
+2026-12-01 17:00:17,596  root       handle_response DEBUG    Write: '7E8 04 41 0C 00 00 \r\r>'
+2026-12-01 17:00:17,596  root       run             DEBUG    Received '010D'
+2026-12-01 17:00:17,597  root       handle_request  DEBUG    Handling: '010D', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,597  root       handle_request  DEBUG    Description: Vehicle Speed, PID SPEED (010D)
+2026-12-01 17:00:17,597  root       handle_response DEBUG    Processing: '<header>7E8</header><size>03</size><data>41 0D 0A</data>'
+2026-12-01 17:00:17,597  root       handle_response DEBUG    Write: '7E8 03 41 0D 0A \r\r>'
+2026-12-01 17:00:17,597  root       run             DEBUG    Received '0105'
+2026-12-01 17:00:17,597  root       handle_request  DEBUG    Handling: '0105', header '7E0', ECU '7E0'
+2026-12-01 17:00:17,598  root       handle_request  DEBUG    Description: Engine Coolant Temperature, PID COOLANT_TEMP (0105)
+2026-12-01 17:00:17,598  root       handle_response DEBUG    Processing: '<header>7E8</header><size>03</size><data>41 05 5F</data>'
+2026-12-01 17:00:17,598  root       handle_response DEBUG    Write: '7E8 03 41 05 5F \r\r>'
+2026-12-01 17:00:17,602  root       read_from_device DEBUG    TCP/IP communication terminated by the client.
+2026-12-01 17:00:17,603  root       reset           DEBUG    Resetting counters and sleeping for 0 seconds
+2026-12-01 17:00:17,603  root       accept_connection DEBUG    Waiting for connection at TCP/IP network port 35000.

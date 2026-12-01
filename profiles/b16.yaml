@@ -1,0 +1,99 @@
+# Honda B16 (VTEC, inline-4). Numbers are approximations for a learning model.
+# The "targets" block holds published-style peak figures from memory: verify
+# them against a Honda spec sheet, then tune the VE curves until the model
+# lands near them.
+
+name: Honda B16 VTEC
+displacement_l: 1.595
+cylinders: 4
+idle_rpm: 850
+redline_rpm: 8200
+rev_limit_rpm: 8400
+stoich_afr: 14.7
+indicated_efficiency: 0.40
+idle_map_ratio: 0.30   # manifold pressure at closed throttle, as a fraction of ambient
+
+friction:              # FMEP (kPa) = base + per_krpm * krpm + per_krpm_sq * krpm^2
+  base_kpa: 90
+  per_krpm: 12
+  per_krpm_sq: 0
+
+protection:
+  knock_margin_deg: 3.0         # spark this far past best-torque advance risks knock
+  wot_lean_limit_lambda: 1.05   # leaner than this at high load risks knock
+
+# Cams: the one with the highest from_rpm <= current rpm is active.
+# Low cam from 0, high cam (VTEC) from the crossover RPM.
+cams:
+  - name: low
+    from_rpm: 0
+    ve_curve:
+      - [1000, 0.60]
+      - [2000, 0.68]
+      - [3000, 0.74]
+      - [4000, 0.78]
+      - [5000, 0.82]
+      - [6000, 0.80]
+      - [7000, 0.72]
+      - [8000, 0.62]
+  - name: vtec
+    from_rpm: 5600
+    ve_curve:
+      - [1000, 0.60]
+      - [3000, 0.70]
+      - [5000, 0.84]
+      - [5600, 0.88]
+      - [6000, 0.92]
+      - [7000, 0.95]
+      - [7600, 0.95]
+      - [8000, 0.89]
+      - [8500, 0.80]
+
+# Fuel map = target air-fuel ratio. Rows follow rpm_axis, columns follow load_axis.
+fuel_map:
+  rpm_axis: [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]
+  load_axis: [0.2, 0.4, 0.6, 0.8, 1.0]
+  values:
+    - [14.7, 14.7, 14.2, 13.5, 13.0]
+    - [14.7, 14.7, 14.2, 13.4, 12.9]
+    - [14.7, 14.7, 14.0, 13.2, 12.8]
+    - [14.7, 14.7, 14.0, 13.1, 12.7]
+    - [14.7, 14.7, 13.9, 13.0, 12.6]
+    - [14.7, 14.5, 13.6, 12.9, 12.5]
+    - [14.7, 14.5, 13.4, 12.8, 12.5]
+    - [14.7, 14.5, 13.4, 12.8, 12.5]
+
+# Ignition map = spark advance in degrees BTDC. Baseline sits 2 degrees under MBT.
+ignition_map:
+  rpm_axis: [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]
+  load_axis: [0.2, 0.4, 0.6, 0.8, 1.0]
+  values:
+    - [28, 25, 22, 19, 17]
+    - [32, 28, 25, 22, 20]
+    - [35, 31, 28, 25, 23]
+    - [37, 33, 30, 27, 25]
+    - [38, 34, 31, 28, 26]
+    - [39, 35, 32, 29, 27]
+    - [40, 36, 33, 30, 28]
+    - [40, 36, 33, 30, 28]
+
+# Best-torque spark advance: the model's "ideal" the tune is compared against.
+mbt_map:
+  rpm_axis: [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]
+  load_axis: [0.2, 0.4, 0.6, 0.8, 1.0]
+  values:
+    - [30, 27, 24, 21, 19]
+    - [34, 30, 27, 24, 22]
+    - [37, 33, 30, 27, 25]
+    - [39, 35, 32, 29, 27]
+    - [40, 36, 33, 30, 28]
+    - [41, 37, 34, 31, 29]
+    - [42, 38, 35, 32, 30]
+    - [42, 38, 35, 32, 30]
+
+# Published-style crank figures (from memory, verify): ~111 lb-ft @ 7000, ~160 hp @ 7600.
+targets:
+  peak_torque_nm: 150.5
+  peak_torque_rpm: 7000
+  peak_power_kw: 119.3
+  peak_power_rpm: 7600
