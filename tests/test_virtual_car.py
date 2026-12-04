@@ -47,3 +47,12 @@ def test_scenario_covers_the_pids_the_dashboard_reads(car):
                 "TIMING_ADVANCE", "MAF", "THROTTLE_POS", "COMMANDED_EQUIV_RATIO",
                 "ACTUAL_TORQUE", "REF_TORQUE", "ELM_PIDS_A"):
         assert key in scenario
+
+
+def test_link_check_catches_a_foreign_emulator():
+    from backend.checks import link_matches
+
+    assert link_matches(850, 852)  # same car, tiny polling lag
+    assert link_matches(5000, 5300)  # within 10 percent
+    assert not link_matches(850, 2400)  # a different emulator's "sequence" values
+    assert not link_matches(850, None)

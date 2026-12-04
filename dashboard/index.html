@@ -4,32 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VirtualDyno</title>
+<script src="/common.js"></script>
 <style>
-:root{--bg:#0e1116;--card:#171c24;--line:#2a3140;--fg:#e8ecf2;--mute:#8b95a7;--acc:#ff5a36;--blue:#4da3ff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:16px}
-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-h1{font-size:18px;margin:0;flex:1}
-#dot{width:10px;height:10px;border-radius:50%;background:#555}
-#dot.on{background:#3ddc84}
 .row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-canvas{width:100%;display:block}
+.row .card{margin:0}
 .big{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums}
-.lbl{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .mid{display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center}
 .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 .grid b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dot{width:10px;height:10px;border-radius:50%;background:#555}
+#dot.on{background:#3ddc84}
 input[type=range]{flex:1;min-width:160px;accent-color:var(--acc)}
-button{background:#232a36;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
-button:hover{border-color:var(--acc)}
 </style>
 </head>
 <body>
 <main>
-  <header><h1 id="name">VirtualDyno</h1><span class="lbl" id="st">connecting…</span><span id="dot"></span></header>
+  <header><nav id="nav"></nav><b id="name"></b><span class="lbl" id="st">connecting…</span><span id="dot"></span></header>
 
   <div class="row">
     <div class="card"><canvas id="g1" width="300" height="240"></canvas></div>
@@ -40,51 +30,47 @@ button:hover{border-color:var(--acc)}
     <div class="card"><canvas id="g2" width="300" height="240"></canvas></div>
   </div>
 
-  <div class="card" style="margin-bottom:12px">
-    <div class="ctl">
-      <span class="lbl">Throttle</span>
-      <input id="thr" type="range" min="0" max="100" value="0">
-      <b id="thrv" style="width:44px">0%</b>
-      <button data-v="0">Idle</button><button data-v="50">50%</button><button data-v="100">Full</button>
-    </div>
+  <div class="card ctl">
+    <span class="lbl">Throttle</span>
+    <input id="thr" type="range" min="0" max="100" value="0">
+    <b id="thrv" style="width:44px">0%</b>
+    <button data-v="0">Idle</button><button data-v="50">50%</button><button data-v="100">Full</button>
+    <span class="lbl">hold Space = full</span>
   </div>
 
-  <div class="card grid" id="vals" style="margin-bottom:12px"></div>
-  <div class="card"><canvas id="ch" width="1000" height="200"></canvas></div>
+  <div class="card grid" id="vals"></div>
+
+  <div class="card">
+    <div class="ctl">
+      <b>Dyno</b><button id="pull">Run pull</button><button id="clr">Clear runs</button>
+      <span class="lbl" id="dst"></span>
+    </div>
+    <canvas id="dc" width="1000" height="320"></canvas>
+    <div class="lbl">solid = power (hp), dashed = torque (lb-ft), recorded over OBD-II</div>
+    <div id="dlist" style="margin-top:8px"></div>
+  </div>
 </main>
 
 <script>
-const $ = id => document.getElementById(id);
-let info = {redline: 8200}, hist = [];
-const FIELDS = [
-  ['coolant','Coolant','°C',0], ['load','Load','%',0], ['map','Manifold','kPa',0],
-  ['maf','Air flow','g/s',1], ['afr','Air-fuel ratio',':1',1], ['timing','Spark','° BTDC',1],
-  ['throttle','Throttle','%',0], ['torque_nm','Torque','Nm',0]
-];
+header('live');
+let info = {redline: 8200}, live = {};
+const FIELDS = [['coolant','Coolant','°C',0],['load','Load','%',0],['map','Manifold','kPa',0],['maf','Air flow','g/s',1],
+  ['afr','Air-fuel ratio',':1',1],['timing','Spark','° BTDC',1],['throttle','Throttle','%',0],['torque_nm','Torque','Nm',0]];
 $('vals').innerHTML = FIELDS.map(f => `<div><div class="lbl">${f[1]}</div><b id="v_${f[0]}">–</b><span class="lbl">${f[2]}</span></div>`).join('');
-
-fetch('/info').then(r => r.json()).then(i => { info = i; $('name').textContent = i.name; });
+get('/info').then(i => { info = i; $('name').textContent = i.name; });
 
 const es = new EventSource('/stream');
 es.onmessage = e => {
   const d = JSON.parse(e.data);
   if (d.rpm == null) return;
-  $('dot').className = 'on'; $('st').textContent = 'live via OBD-II';
-  render(d);
-};
-es.onerror = () => { $('dot').className = ''; $('st').textContent = 'disconnected'; };
-
-function fmt(v, n) { return v == null ? '–' : v.toFixed(n); }
-
-function render(d) {
-  $('hp').textContent = fmt(d.power_hp, 0);
-  $('tq').textContent = fmt(d.torque_lbft, 0);
+  live = d; $('dot').className = 'on'; $('st').textContent = 'live via OBD-II';
+  $('hp').textContent = fmt(d.power_hp, 0); $('tq').textContent = fmt(d.torque_lbft, 0);
   FIELDS.forEach(f => $('v_' + f[0]).textContent = fmt(d[f[0]], f[3]));
   gauge($('g1'), d.rpm, Math.ceil(info.redline * 1.1 / 1000) * 1000, 'RPM', 'rpm', info.redline);
   gauge($('g2'), d.speed, 240, 'SPEED', 'km/h', 0);
-  hist.push(d); if (hist.length > 300) hist.shift();
-  chart();
-}
+};
+es.onerror = () => { $('dot').className = ''; $('st').textContent = 'disconnected'; };
+const fmt = (v, n) => v == null ? '–' : v.toFixed(n);
 
 function gauge(cv, val, max, label, unit, redline) {
   const c = cv.getContext('2d'), w = cv.width, h = cv.height, cx = w / 2, cy = h * .56, r = w * .38;
@@ -93,32 +79,45 @@ function gauge(cv, val, max, label, unit, redline) {
   c.strokeStyle = '#2a3140'; c.beginPath(); c.arc(cx, cy, r, a0, a1); c.stroke();
   c.strokeStyle = (redline && val >= redline) ? '#ff4d4d' : '#ff5a36';
   c.beginPath(); c.arc(cx, cy, r, a0, a0 + (a1 - a0) * f); c.stroke();
-  c.fillStyle = '#e8ecf2'; c.textAlign = 'center'; c.font = '700 44px system-ui';
-  c.fillText(Math.round(val), cx, cy + 12);
-  c.fillStyle = '#8b95a7'; c.font = '14px system-ui';
-  c.fillText(unit, cx, cy + 34); c.fillText(label, cx, h - 8);
-}
-
-function chart() {
-  const cv = $('ch'), c = cv.getContext('2d'), w = cv.width, h = cv.height;
-  const top = Math.max(100, ...hist.map(d => Math.max(d.power_hp || 0, d.torque_lbft || 0))) * 1.1;
-  c.clearRect(0, 0, w, h); c.strokeStyle = '#2a3140'; c.lineWidth = 1;
-  for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(0, h * i / 4); c.lineTo(w, h * i / 4); c.stroke(); }
-  [['power_hp', '#ff5a36', 'power (hp)'], ['torque_lbft', '#4da3ff', 'torque (lb-ft)']].forEach(([k, col, name], n) => {
-    c.strokeStyle = col; c.lineWidth = 2; c.beginPath();
-    hist.forEach((d, i) => { const x = i / 299 * w, y = h - (d[k] || 0) / top * h; i ? c.lineTo(x, y) : c.moveTo(x, y); });
-    c.stroke(); c.fillStyle = col; c.font = '14px system-ui'; c.fillText(name, 10 + n * 130, 18);
-  });
+  c.fillStyle = '#e8ecf2'; c.textAlign = 'center'; c.font = '700 44px system-ui'; c.fillText(Math.round(val), cx, cy + 12);
+  c.fillStyle = '#8b95a7'; c.font = '14px system-ui'; c.fillText(unit, cx, cy + 34); c.fillText(label, cx, h - 8);
 }
 
 function setThrottle(v) {
   $('thr').value = v; $('thrv').textContent = v + '%';
-  fetch('/throttle', {method: 'POST', body: JSON.stringify({value: v / 100})});
+  post('/throttle', {value: v / 100});
 }
 $('thr').oninput = e => setThrottle(+e.target.value);
-document.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => setThrottle(+b.dataset.v));
-addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); setThrottle(100); } });
-addEventListener('keyup', e => { if (e.code === 'Space') setThrottle(0); });
+document.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => { setThrottle(+b.dataset.v); b.blur(); });
+function holdSpace(e, v) {
+  if (e.code !== 'Space') return;
+  e.preventDefault();
+  if (e.type === 'keydown' && e.repeat) return;
+  setThrottle(v);
+}
+addEventListener('keydown', e => holdSpace(e, 100));
+addEventListener('keyup', e => holdSpace(e, 0));
+
+// ---- dyno ----
+$('pull').onclick = () => { post('/dyno/start'); $('pull').blur(); };
+$('clr').onclick = () => { post('/dyno/clear').then(refreshDyno); $('clr').blur(); };
+async function refreshDyno() {
+  const {running, runs} = await get('/dyno');
+  $('pull').disabled = running; $('car').disabled = running;
+  $('dst').textContent = running ? `pulling… ${Math.round(live.rpm || 0)} rpm` : (runs.length ? '' : 'Press “Run pull” to start a pull.');
+  const series = [];
+  runs.forEach((r, i) => {
+    const col = RUN_COLORS[i % RUN_COLORS.length], w = i === runs.length - 1 ? 3 : 1.5;
+    series.push({pts: r.points.map(p => [p.rpm, p.power_hp]), color: col, width: w, label: r.label});
+    series.push({pts: r.points.map(p => [p.rpm, p.torque_lbft]), color: col, width: w, dash: [6, 4]});
+  });
+  lineChart($('dc'), series, {empty: 'No pulls yet for this engine'});
+  $('dlist').innerHTML = runs.map((r, i) => {
+    const d = i ? ` <span class="lbl">(${(r.peak_hp - runs[0].peak_hp >= 0 ? '+' : '') + (r.peak_hp - runs[0].peak_hp).toFixed(1)} hp, ${(r.peak_tq - runs[0].peak_tq >= 0 ? '+' : '') + (r.peak_tq - runs[0].peak_tq).toFixed(1)} lb-ft vs first run)</span>` : '';
+    return `<div><span style="color:${RUN_COLORS[i % RUN_COLORS.length]}">●</span> ${r.label}: ${r.peak_hp.toFixed(0)} hp @ ${r.peak_hp_rpm.toFixed(0)}, ${r.peak_tq.toFixed(0)} lb-ft @ ${r.peak_tq_rpm.toFixed(0)}${d}</div>`;
+  }).join('');
+}
+refreshDyno(); setInterval(refreshDyno, 700);
 </script>
 </body>
 </html>

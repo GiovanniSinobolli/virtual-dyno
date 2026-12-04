@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VirtualDyno · Tune</title>
+<script src="/common.js"></script>
+<style>
+.wrap{display:grid;gap:12px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+th{color:var(--mute);font-size:12px;font-weight:600;padding:4px}
+td{padding:2px;border:1px solid var(--bg)}
+td input{width:100%;min-width:52px;background:transparent;color:#fff;border:0;text-align:center;font:600 14px system-ui;padding:6px 0}
+td.chg{outline:2px solid #fff;outline-offset:-2px}
+.good{color:#3ddc84}.bad{color:#ff4d4d}
+</style>
+</head>
+<body>
+<main>
+  <header><nav id="nav"></nav><b id="name"></b></header>
+  <div class="wrap">
+    <div class="card">
+      <div class="ctl">
+        <button class="on" data-m="fuel">Fuel map (AFR)</button>
+        <button data-m="ignition">Ignition (° BTDC)</button>
+        <button id="reset">Reset to stock</button>
+        <button id="pull">Run dyno pull →</button>
+      </div>
+      <p class="lbl" id="help" style="margin:10px 0 0"></p>
+      <div id="tbl"></div>
+      <p class="lbl">Rows: engine RPM. Columns: engine load. White outline = changed from stock.</p>
+    </div>
+    <div>
+      <div class="card">
+        <canvas id="cv" width="560" height="340"></canvas>
+        <div class="lbl">solid = power (hp), dashed = torque (lb-ft), red dots = knock</div>
+        <div id="peaks" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+header('tune');
+get('/info').then(i => $('name').textContent = i.name);
+const HELP = {
+  fuel: 'Target air-fuel ratio. Lower is richer. About 12.5–13 gives the best power at full load; running leaner than ~14.7 at high load risks knock and loses power.',
+  ignition: 'Spark advance in degrees before top dead centre. Past best-torque timing you lose power and risk knock; too little leaves power on the table.'
+};
+let name = 'fuel';
+
+document.querySelectorAll('button[data-m]').forEach(b => b.onclick = () => {
+  name = b.dataset.m;
+  document.querySelectorAll('button[data-m]').forEach(x => x.classList.toggle('on', x === b));
+  loadMap();
+});
+$('reset').onclick = async () => { await post('/map/reset'); refresh(); };
+$('pull').onclick = async () => { await post('/dyno/start'); location.href = '/'; };
+
+async function loadMap() {
+  $('help').textContent = HELP[name];
+  const m = await get('/map?name=' + name);
+  const flat = m.values.flat(), lo = Math.min(...flat), hi = Math.max(...flat);
+  let html = '<table><tr><th>RPM</th>' + m.load_axis.map(l => `<th>${Math.round(l * 100)}%</th>`).join('') + '</tr>';
+  m.values.forEach((row, r) => {
+    html += `<tr><th>${m.rpm_axis[r]}</th>` + row.map((v, c) => {
+      const t = hi > lo ? (v - lo) / (hi - lo) : .5;
+      const changed = Math.abs(v - m.stock[r][c]) > 1e-9 ? ' class="chg"' : '';
+      return `<td${changed} style="background:hsl(${220 - 220 * t} 62% 30%)"><input type="number" step="0.1" value="${v}" data-r="${r}" data-c="${c}"></td>`;
+    }).join('') + '</tr>';
+  });
+  $('tbl').innerHTML = html + '</table>';
+  $('tbl').querySelectorAll('input').forEach(inp => inp.onchange = async () => {
+    await post('/map/cell', {name, row: +inp.dataset.r, col: +inp.dataset.c, value: +inp.value});
+    refresh();
+  });
+}
+
+async function loadCurve() {
+  const {stock, tuned} = await get('/curve');
+  const s = (a, k) => a.map(p => [p.rpm, p[k]]);
+  lineChart($('cv'), [
+    {pts: s(stock, 'power_hp'), color: '#6b7587', width: 2, label: 'stock'},
+    {pts: s(stock, 'torque_lbft'), color: '#6b7587', width: 2, dash: [6, 4]},
+    {pts: s(tuned, 'power_hp'), color: '#ff5a36', width: 2.5, label: 'tuned', dots: tuned.filter(p => p.knock).map(p => [p.rpm, p.power_hp])},
+    {pts: s(tuned, 'torque_lbft'), color: '#4da3ff', width: 2.5, dash: [6, 4]}
+  ]);
+  const peak = (a, k) => a.reduce((m, p) => p[k] > m[k] ? p : m);
+  const row = (label, k, unit) => {
+    const a = peak(stock, k), b = peak(tuned, k), d = b[k] - a[k];
+    return `<div>${label}: ${b[k].toFixed(0)} ${unit} @ ${b.rpm} <span class="${d >= 0.05 ? 'good' : d <= -0.05 ? 'bad' : 'lbl'}">(${d >= 0 ? '+' : ''}${d.toFixed(1)} vs stock ${a[k].toFixed(0)})</span></div>`;
+  };
+  const knock = tuned.filter(p => p.knock).map(p => p.rpm);
+  $('peaks').innerHTML = row('Peak power', 'power_hp', 'hp') + row('Peak torque', 'torque_lbft', 'lb-ft') +
+    (knock.length ? `<div class="bad">⚠ Knock risk at ${knock[0]}–${knock[knock.length - 1]} rpm: torque is being pulled back</div>` : '');
+}
+const refresh = () => Promise.all([loadMap(), loadCurve()]);
+refresh();
+</script>
+</body>
+</html>

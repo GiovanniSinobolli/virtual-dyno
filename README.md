@@ -1,21 +1,30 @@
 # VirtualDyno
 
-A virtual car served over OBD-II (ELM327 emulator) with a live web dashboard.
+Virtual cars served over OBD-II (ELM327 emulator), with a live dashboard, a dyno and a tune page.
+One launcher, every engine in `profiles/`, switched from the browser.
 
 ## Run
 
     pip install -r requirements.txt
-    python run.py profiles/b16.yaml      # or profiles/ls3.yaml
-    # open http://127.0.0.1:8000
+    python run.py            # then open http://127.0.0.1:8000
+    python run.py ls3        # optional: start with a specific engine
 
-Two cars at once: use different ports, e.g.
-`python run.py profiles/ls3.yaml --port 35001 --web 8001`
+Close any other emulator windows first (`python -m elm ...`): they would answer on the wrong port.
+
+## Pages
+
+- `/`      Dashboard and dyno: live gauges, throttle (hold Space for full), "Run pull" with overlaid runs
+- `/tune`  Fuel (AFR) and ignition maps: edit cells, see the stock-vs-tuned power curves update instantly
+
+## Add an engine
+
+Copy `profiles/b16.yaml` to `profiles/<name>.yaml`, edit it, restart. It shows up in the dropdown.
 
 ## Layout
 
 - `engine/`           engine model (RPM + throttle + maps -> torque, power, air, fuel)
 - `profiles/`         one YAML per engine (VE curve, fuel/ignition maps, drivetrain)
-- `emulator_plugin/`  virtual car physics + the OBD-II scenario for the emulator
-- `backend/`          OBD-II poller and web server
-- `dashboard/`        the live dashboard (single HTML file)
+- `emulator_plugin/`  virtual car physics, dyno mode, garage, and the OBD-II scenario
+- `backend/`          OBD-II poller, start-up checks, web server
+- `dashboard/`        index.html, tune.html, common.js
 - `tests/`            `python -m pytest -q`

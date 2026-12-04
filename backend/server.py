@@ -4,10 +4,13 @@ Telemetry comes over OBD-II exactly as it would from a real adapter.
 Throttle is the one thing that is not OBD: it is the driver's foot, so it
 goes straight to the virtual car.
 
-  GET  /         the dashboard
-  GET  /info     car name and limits
-  GET  /stream   live telemetry (Server-Sent Events, ~10 Hz)
-  POST /throttle {"value": 0..1}
+  GET  /  /tune  /common.js     the dashboard pages
+  GET  /cars, POST /car         list engines, switch the active one
+  GET  /info, /stream           car limits, live telemetry (Server-Sent Events)
+  POST /throttle                {"value": 0..1}
+  POST /dyno/start|clear, GET /dyno   run a pull (recorded over OBD-II), list runs
+  GET  /map?name=fuel|ignition, POST /map/cell, /map/reset   the tune
+  GET  /curve                   exact stock-vs-tuned power curves from the model
 """
 
 import json
@@ -19,7 +22,9 @@ from pathlib import Path
 import obd
 from obd import OBDCommand
 
-DASHBOARD = Path(__file__).resolve().parent.parent / "dashboard" / "index.html"
+PAGES = Path(__file__).resolve().parent.parent / "dashboard"
+FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/tune": ("tune.html", "text/html; charset=utf-8"),
+         "/common.js": ("common.js", "text/javascript; charset=utf-8")}
 KW_TO_HP = 1.34102
 NM_TO_LBFT = 0.737562
 
@@ -74,12 +79,49 @@ class Poller(threading.Thread):
             time.sleep(0.05)
 
 
-def make_handler(car, poller):
+class Dyno:
+    """Records a pull from the OBD-II telemetry while the car pulls the drum."""
+
+    def __init__(self, garage, poller):
+        self.garage, self.poller = garage, poller
+        self.runs, self.running = [], False
+
+    def start(self):
+        if self.running:
+            return False
+        self.running = True
+        threading.Thread(target=self._run, daemon=True).start()
+        return True
+
+    def _run(self):
+        car, cid = self.garage.car, self.garage.active_id
+        tuned = self.garage.is_tuned()
+        n = sum(1 for r in self.runs if r["car"] == cid) + 1
+        points, last_t = [], None
+        car.dyno_start()
+        started = time.time()
+        while car.mode == "dyno" and time.time() - started < 40:
+            d = self.poller.latest
+            if d.get("t") != last_t and d.get("power_hp") is not None:
+                last_t = d["t"]
+                points.append({k: d[k] for k in ("rpm", "torque_lbft", "power_hp", "afr") if k in d})
+            time.sleep(0.03)
+        if points:
+            hp, tq = max(points, key=lambda x: x["power_hp"]), max(points, key=lambda x: x["torque_lbft"])
+            self.runs.append({"car": cid, "label": f"{self.garage.names[cid]} #{n} {'tuned' if tuned else 'stock'}",
+                              "tuned": tuned, "points": points, "peak_hp": hp["power_hp"], "peak_hp_rpm": hp["rpm"],
+                              "peak_tq": tq["torque_lbft"], "peak_tq_rpm": tq["rpm"]})
+        self.running = False
+
+
+def make_handler(garage, poller, dyno):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
-        def _send(self, body, ctype, code=200):
+        def _send(self, body, ctype="application/json", code=200):
+            if not isinstance(body, bytes):
+                body = json.dumps(body).encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -87,15 +129,24 @@ def make_handler(car, poller):
             self.wfile.write(body)
 
         def do_GET(self):
-            if self.path == "/":
-                self._send(DASHBOARD.read_bytes(), "text/html; charset=utf-8")
-            elif self.path == "/info":
-                p = car.profile
-                info = {"name": p.name, "idle": p.idle_rpm, "redline": p.redline_rpm,
-                        "peak_torque_nm": p.targets.get("peak_torque_nm"),
-                        "peak_power_kw": p.targets.get("peak_power_kw")}
-                self._send(json.dumps(info).encode(), "application/json")
-            elif self.path == "/stream":
+            path, _, query = self.path.partition("?")
+            if path in FILES:
+                name, ctype = FILES[path]
+                self._send((PAGES / name).read_bytes(), ctype)
+            elif path == "/cars":
+                self._send(garage.listing())
+            elif path == "/info":
+                p = garage.car.profile
+                self._send({"name": p.name, "idle": p.idle_rpm, "redline": p.redline_rpm})
+            elif path == "/dyno":
+                runs = [r for r in dyno.runs if r["car"] == garage.active_id]
+                self._send({"running": dyno.running, "runs": runs})
+            elif path == "/map":
+                name = query.partition("name=")[2] or "fuel"
+                self._send(garage.map_data(name))
+            elif path == "/curve":
+                self._send(garage.curve())
+            elif path == "/stream":
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Cache-Control", "no-cache")
@@ -105,23 +156,35 @@ def make_handler(car, poller):
                         self.wfile.write(f"data: {json.dumps(poller.latest)}\n\n".encode())
                         self.wfile.flush()
                         time.sleep(0.1)
-                except (BrokenPipeError, ConnectionResetError, OSError):
+                except OSError:
                     pass
             else:
                 self._send(b"not found", "text/plain", 404)
 
         def do_POST(self):
-            if self.path == "/throttle":
-                length = int(self.headers.get("Content-Length", 0))
-                car.set_throttle(json.loads(self.rfile.read(length))["value"])
-                self._send(b"{}", "application/json")
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            path = self.path
+            if path == "/throttle":
+                garage.car.set_throttle(body["value"])
+            elif path == "/car" and not dyno.running:
+                garage.select(body["id"])
+            elif path == "/dyno/start":
+                dyno.start()
+            elif path == "/dyno/clear":
+                dyno.runs.clear()
+            elif path == "/map/cell":
+                garage.set_cell(body["name"], body["row"], body["col"], body["value"])
+            elif path == "/map/reset":
+                garage.reset()
             else:
-                self._send(b"not found", "text/plain", 404)
+                return self._send(b"not found", "text/plain", 404)
+            self._send({"ok": True})
 
     return Handler
 
 
-def serve(car, poller, port=8000):
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(car, poller))
+def serve(garage, poller, port=8000):
+    dyno = Dyno(garage, poller)
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(garage, poller, dyno))
     server.daemon_threads = True
     server.serve_forever()

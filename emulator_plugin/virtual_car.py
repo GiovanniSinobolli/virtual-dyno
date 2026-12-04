@@ -1,10 +1,3 @@
-"""A virtual car: engine model + simple drivetrain, exposed over OBD-II.
-
-VirtualCar    runs the physics in a background thread (throttle in, state out).
-build_scenario  turns the car's live state into ELM327-emulator PID answers.
-start_emulator  runs the emulator in-process on a TCP port.
-"""
-
 import math
 import threading
 import time
@@ -29,8 +22,11 @@ class VirtualCar:
         self.gear = 1
         self.coolant = 60.0
         self._last_shift = 0.0
+        self.mode = "drive"  # or "dyno"
+        peak = float(self.profile.targets.get("peak_torque_nm", 100))
+        sweep_rad_s = (self.profile.redline_rpm - 2000) * 2 * math.pi / 60
+        self.dyno_inertia = peak * 9.0 / sweep_rad_s  # a pull lasts about 9 seconds
         self._snap = {}
-        self._running = False
         self._step(0.0)
 
     # ---- control and readout -------------------------------------------
@@ -41,7 +37,32 @@ class VirtualCar:
         return self._snap  # replaced atomically every tick
 
     # ---- physics --------------------------------------------------------
+    def dyno_start(self, start_rpm=2000):
+        """Strap the car to the dyno: full throttle, the engine spins a heavy drum up the revs."""
+        if self.mode != "dyno":
+            self.mode = "dyno"
+            self.rpm = float(start_rpm)
+            self.speed = 0.0
+            self.throttle_cmd = 1.0
+
     def _step(self, dt):
+        state = self._dyno_step(dt) if self.mode == "dyno" else self._drive_step(dt)
+        self._publish(state, dt)
+
+    def _dyno_step(self, dt):
+        p = self.profile
+        state = self.model.state(self.rpm, 1.0)
+        self.rpm += state.torque_nm / self.dyno_inertia * dt * 60.0 / (2.0 * math.pi)
+        gear = min(4, len(p.gear_ratios))
+        self.gear = gear
+        ratio = p.gear_ratios[gear - 1] * p.final_drive
+        self.speed = self.rpm / ratio * 2.0 * math.pi / 60.0 * p.tire_radius_m  # display only
+        if self.rpm >= p.redline_rpm:  # pull finished: back to the road
+            self.mode, self.gear, self.speed = "drive", 1, 0.0
+            self.throttle_cmd = 0.0
+        return state
+
+    def _drive_step(self, dt):
         p = self.profile
         state = self.model.state(self.rpm, self.throttle_cmd)
         ratio = p.gear_ratios[self.gear - 1] * p.final_drive
@@ -70,6 +91,10 @@ class VirtualCar:
                 self.gear -= 1
                 self._last_shift = now
 
+        return state
+
+    def _publish(self, state, dt):
+        p = self.profile
         target_temp = 88.0 + 14.0 * min(1.0, state.load)
         self.coolant += (target_temp - self.coolant) * dt / 90.0
 
@@ -79,28 +104,30 @@ class VirtualCar:
             gear=self.gear,
             coolant_c=self.coolant,
             intake_c=30.0,
+            mode=self.mode,
             ref_torque_nm=float(p.targets.get("peak_torque_nm", 100)),
         )
         self._snap = snap
 
     def start(self):
-        self._running = True
-        threading.Thread(target=self._loop, daemon=True).start()
+        self.stop()
+        stopper = threading.Event()
+        self._stopper = stopper
+        threading.Thread(target=self._loop, args=(stopper,), daemon=True).start()
 
     def stop(self):
-        self._running = False
+        stopper = getattr(self, "_stopper", None)
+        if stopper:
+            stopper.set()
 
-    def _loop(self):
+    def _loop(self, stopper):
         last = time.monotonic()
-        while self._running:
-            time.sleep(self.tick)
+        while not stopper.wait(self.tick):
             now = time.monotonic()
             self._step(now - last)
             last = now
 
-
 # ---- OBD-II encoding ------------------------------------------------------
-
 
 def _b1(x):
     return "%02X" % max(0, min(255, int(round(x))))
@@ -113,12 +140,13 @@ def _b2(x):
 
 def build_scenario(car):
     """PID entries that override the emulator's defaults with live values."""
+    get_car = car if callable(car) else (lambda: car)  # a car, or a function returning the active car
 
     def live(pid_hex, descr, encode):
         return {
             "Request": "^01" + pid_hex + ELM_FOOTER,
             "Descr": descr,
-            "ResponseFooter": lambda self, cmd, pid, uc_val: PA(encode(car.snapshot())),
+            "ResponseFooter": lambda self, cmd, pid, uc_val: PA(encode(get_car().snapshot())),
         }
 
     def static(request, descr, data):
