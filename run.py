@@ -1,6 +1,12 @@
-"""open http://127.0.0.1:8000 (or the --web port you chose)"""
+"""
+python run.py                  # starts with the first engine, switch engines in the browser
+python run.py ls3              # start with a specific engine
+Then open http://127.0.0.1:8000 
+
+"""
 
 import argparse
+import os
 import time
 
 from backend.checks import link_matches, port_in_use
@@ -15,7 +21,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("engine", nargs="?", default=None, help="profile name to start with (e.g. b16)")
     ap.add_argument("--port", type=int, default=35100, help="OBD-II (ELM327 emulator) TCP port")
-    ap.add_argument("--web", type=int, default=8000, help="dashboard web port")
+    # Hosting platforms (Render, Railway, ...) set PORT and need the server on 0.0.0.0.
+    hosted = "PORT" in os.environ
+    ap.add_argument("--web", type=int, default=int(os.environ.get("PORT", 8000)), help="dashboard web port")
+    ap.add_argument("--host", default="0.0.0.0" if hosted else "127.0.0.1", help="address the dashboard listens on")
     args = ap.parse_args()
 
     if port_in_use(args.port):
@@ -37,7 +46,8 @@ def main():
     if not poller.connected:
         raise SystemExit("Could not connect to the emulator over OBD-II.")
 
-    # The RPM we read over OBD-II must match the car's own RPM. If it does not, some other emulator is answering and the dashboard would show wrong data.
+    # The RPM we read over OBD-II must match the car's own RPM. If it does not,
+    # some other emulator is answering and the dashboard would show wrong data.
     for _ in range(15):
         time.sleep(0.2)
         if link_matches(garage.car.snapshot()["rpm"], poller.latest.get("rpm")):
@@ -50,9 +60,9 @@ def main():
         )
 
     print(f"{garage.car.profile.name} (+ {len(garage.paths) - 1} more): OBD-II on tcp port {args.port} (verified against the car)")
-    print(f"Dashboard: http://127.0.0.1:{args.web}   (Ctrl+C to stop)")
+    print(f"Dashboard: http://{args.host}:{args.web}   (Ctrl+C to stop)")
     try:
-        serve(garage, poller, args.web)
+        serve(garage, poller, args.web, args.host)
     except KeyboardInterrupt:
         pass
     finally:

@@ -183,8 +183,8 @@ def make_handler(garage, poller, dyno):
     return Handler
 
 
-def serve(garage, poller, port=8000):
+def serve(garage, poller, port=8000, host="127.0.0.1"):
     dyno = Dyno(garage, poller)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(garage, poller, dyno))
+    server = ThreadingHTTPServer((host, port), make_handler(garage, poller, dyno))
     server.daemon_threads = True
     server.serve_forever()
