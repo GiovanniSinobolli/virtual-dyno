@@ -1,4 +1,3 @@
 pyyaml
-pytest
 obd
 ELM327-emulator

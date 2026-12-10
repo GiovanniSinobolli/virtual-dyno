@@ -1,11 +1,8 @@
-"""Backend: OBD-II poller + a tiny web server (standard library only).
-
-Telemetry comes over OBD-II exactly as it would from a real adapter.
-Throttle is the one thing that is not OBD: it is the driver's foot, so it
-goes straight to the virtual car.
-
+"""
   GET  /  /tune  /common.js     the dashboard pages
-  GET  /cars, POST /car         list engines, switch the active one
+  GET  /health                  liveness check (creates no session)
+  GET  /cars                    list engines and start this visitor's session (cookie)
+  POST /car                     switch the active engine
   GET  /info, /stream           car limits, live telemetry (Server-Sent Events)
   POST /throttle                {"value": 0..1}
   POST /dyno/start|clear, GET /dyno   run a pull (recorded over OBD-II), list runs
@@ -16,6 +13,7 @@ goes straight to the virtual car.
 import json
 import threading
 import time
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -60,11 +58,12 @@ class Poller(threading.Thread):
         self.port, self.stoich = port, stoich_afr
         self.latest = {}
         self.connected = False
+        self._stop = threading.Event()
 
     def run(self):
         conn = obd.OBD(f"socket://127.0.0.1:{self.port}", baudrate=38400, fast=False)
         self.connected = conn.is_connected()
-        while self.connected:
+        while self.connected and not self._stop.is_set():
             data = {k: _num(conn.query(cmd)) for k, cmd in PIDS.items()}
             pct = _num(conn.query(ACTUAL_TORQUE, force=True))
             ref = _num(conn.query(REF_TORQUE, force=True))
@@ -76,7 +75,11 @@ class Poller(threading.Thread):
                 data["afr"] = data["lambda"] * self.stoich
             data["t"] = time.time()
             self.latest = data
-            time.sleep(0.05)
+            time.sleep(0.08)
+        conn.close()
+
+    def stop(self):
+        self._stop.set()
 
 
 class Dyno:
@@ -114,36 +117,59 @@ class Dyno:
         self.running = False
 
 
-def make_handler(garage, poller, dyno):
+def make_handler(manager):
+    from .sessions import Busy
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
-        def _send(self, body, ctype="application/json", code=200):
+        def _send(self, body, ctype="application/json", code=200, cookie=None):
             if not isinstance(body, bytes):
                 body = json.dumps(body).encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
+            if cookie:
+                self.send_header("Set-Cookie", f"sid={cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400")
             self.end_headers()
             self.wfile.write(body)
+
+        def _session(self, create=False):
+            """The visitor's own session, from their cookie. Returns (session, new_cookie)."""
+            morsel = SimpleCookie(self.headers.get("Cookie", "")).get("sid")
+            session = manager.get(morsel.value) if morsel else None
+            if session:
+                session.touch()
+                return session, None
+            if create:
+                session = manager.create()  # may raise Busy
+                return session, session.sid
+            return None, None
 
         def do_GET(self):
             path, _, query = self.path.partition("?")
             if path in FILES:
                 name, ctype = FILES[path]
-                self._send((PAGES / name).read_bytes(), ctype)
-            elif path == "/cars":
-                self._send(garage.listing())
+                return self._send((PAGES / name).read_bytes(), ctype)
+            if path == "/health":
+                return self._send({"ok": True, "sessions": len(manager.sessions)})
+            try:
+                s, new_sid = self._session(create=(path == "/cars"))
+            except Busy:
+                return self._send({"error": "busy"}, code=503)
+            if not s:
+                return self._send({"error": "no session"}, code=401)
+            garage = s.garage
+            if path == "/cars":
+                self._send(garage.listing(), cookie=new_sid)
             elif path == "/info":
                 p = garage.car.profile
                 self._send({"name": p.name, "idle": p.idle_rpm, "redline": p.redline_rpm})
             elif path == "/dyno":
-                runs = [r for r in dyno.runs if r["car"] == garage.active_id]
-                self._send({"running": dyno.running, "runs": runs})
+                self._send({"running": s.dyno.running, "runs": [r for r in s.dyno.runs if r["car"] == garage.active_id]})
             elif path == "/map":
-                name = query.partition("name=")[2] or "fuel"
-                self._send(garage.map_data(name))
+                self._send(garage.map_data(query.partition("name=")[2] or "fuel"))
             elif path == "/curve":
                 self._send(garage.curve())
             elif path == "/stream":
@@ -152,8 +178,9 @@ def make_handler(garage, poller, dyno):
                 self.send_header("Cache-Control", "no-cache")
                 self.end_headers()
                 try:
-                    while True:
-                        self.wfile.write(f"data: {json.dumps(poller.latest)}\n\n".encode())
+                    while not s.closed:
+                        s.touch()
+                        self.wfile.write(f"data: {json.dumps(s.poller.latest)}\n\n".encode())
                         self.wfile.flush()
                         time.sleep(0.1)
                 except OSError:
@@ -163,15 +190,18 @@ def make_handler(garage, poller, dyno):
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            path = self.path
+            s, _ = self._session()
+            if not s:
+                return self._send({"error": "no session"}, code=401)
+            garage, path = s.garage, self.path
             if path == "/throttle":
                 garage.car.set_throttle(body["value"])
-            elif path == "/car" and not dyno.running:
+            elif path == "/car" and not s.dyno.running:
                 garage.select(body["id"])
             elif path == "/dyno/start":
-                dyno.start()
+                s.dyno.start()
             elif path == "/dyno/clear":
-                dyno.runs.clear()
+                s.dyno.runs.clear()
             elif path == "/map/cell":
                 garage.set_cell(body["name"], body["row"], body["col"], body["value"])
             elif path == "/map/reset":
@@ -183,8 +213,7 @@ def make_handler(garage, poller, dyno):
     return Handler
 
 
-def serve(garage, poller, port=8000, host="127.0.0.1"):
-    dyno = Dyno(garage, poller)
-    server = ThreadingHTTPServer((host, port), make_handler(garage, poller, dyno))
+def serve(manager, port=8000, host="127.0.0.1"):
+    server = ThreadingHTTPServer((host, port), make_handler(manager))
     server.daemon_threads = True
     server.serve_forever()

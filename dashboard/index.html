@@ -52,13 +52,13 @@ input[type=range]{flex:1;min-width:160px;accent-color:var(--acc)}
 </main>
 
 <script>
-header('live');
+header('live').then(() => { connect(); refreshDyno(); setInterval(refreshDyno, 700); });
 let info = {redline: 8200}, live = {};
 const FIELDS = [['coolant','Coolant','°C',0],['load','Load','%',0],['map','Manifold','kPa',0],['maf','Air flow','g/s',1],
   ['afr','Air-fuel ratio',':1',1],['timing','Spark','° BTDC',1],['throttle','Throttle','%',0],['torque_nm','Torque','Nm',0]];
 $('vals').innerHTML = FIELDS.map(f => `<div><div class="lbl">${f[1]}</div><b id="v_${f[0]}">–</b><span class="lbl">${f[2]}</span></div>`).join('');
+function connect() {
 get('/info').then(i => { info = i; $('name').textContent = i.name; });
-
 const es = new EventSource('/stream');
 es.onmessage = e => {
   const d = JSON.parse(e.data);
@@ -69,7 +69,8 @@ es.onmessage = e => {
   gauge($('g1'), d.rpm, Math.ceil(info.redline * 1.1 / 1000) * 1000, 'RPM', 'rpm', info.redline);
   gauge($('g2'), d.speed, 240, 'SPEED', 'km/h', 0);
 };
-es.onerror = () => { $('dot').className = ''; $('st').textContent = 'disconnected'; };
+es.onerror = () => { $('dot').className = ''; $('st').textContent = 'disconnected: reload to start a new session'; };
+}
 const fmt = (v, n) => v == null ? '–' : v.toFixed(n);
 
 function gauge(cv, val, max, label, unit, redline) {
@@ -117,7 +118,6 @@ async function refreshDyno() {
     return `<div><span style="color:${RUN_COLORS[i % RUN_COLORS.length]}">●</span> ${r.label}: ${r.peak_hp.toFixed(0)} hp @ ${r.peak_hp_rpm.toFixed(0)}, ${r.peak_tq.toFixed(0)} lb-ft @ ${r.peak_tq_rpm.toFixed(0)}${d}</div>`;
   }).join('');
 }
-refreshDyno(); setInterval(refreshDyno, 700);
 </script>
 </body>
 </html>

@@ -1,3 +1,10 @@
+"""A virtual car: engine model + simple drivetrain, exposed over OBD-II.
+
+VirtualCar    runs the physics in a background thread (throttle in, state out).
+build_scenario  turns the car's live state into ELM327-emulator PID answers.
+start_emulator  runs the emulator in-process on a TCP port.
+"""
+
 import math
 import threading
 import time
@@ -127,7 +134,9 @@ class VirtualCar:
             self._step(now - last)
             last = now
 
+
 # ---- OBD-II encoding ------------------------------------------------------
+
 
 def _b1(x):
     return "%02X" % max(0, min(255, int(round(x))))
@@ -177,12 +186,13 @@ def build_scenario(car):
 
 def start_emulator(car, port):
     emulator = Elm(batch_mode=True, net_port=port)
-    emulator.ObdMessage["vcar"] = build_scenario(car)
+    scenario = f"vcar-{port}"  # the emulator's scenario dictionary is shared, so keep names unique
+    emulator.ObdMessage[scenario] = build_scenario(car)
     session = emulator.__enter__()
     while session.threadState == session.THREAD.STARTING:
         time.sleep(0.1)
     if session.threadState == session.THREAD.TERMINATED:
         raise RuntimeError(f"emulator could not start on port {port}")
-    session.scenario = "vcar"
+    session.scenario = scenario
     session.set_sorted_obd_msg()
     return session

@@ -42,8 +42,7 @@ td.chg{outline:2px solid #fff;outline-offset:-2px}
 </main>
 
 <script>
-header('tune');
-get('/info').then(i => $('name').textContent = i.name);
+header('tune').then(() => { get('/info').then(i => $('name').textContent = i.name); refresh(); });
 const HELP = {
   fuel: 'Target air-fuel ratio. Lower is richer. About 12.5–13 gives the best power at full load; running leaner than ~14.7 at high load risks knock and loses power.',
   ignition: 'Spark advance in degrees before top dead centre. Past best-torque timing you lose power and risk knock; too little leaves power on the table.'
@@ -96,7 +95,6 @@ async function loadCurve() {
     (knock.length ? `<div class="bad">⚠ Knock risk at ${knock[0]}–${knock[knock.length - 1]} rpm: torque is being pulled back</div>` : '');
 }
 const refresh = () => Promise.all([loadMap(), loadCurve()]);
-refresh();
 </script>
 </body>
 </html>

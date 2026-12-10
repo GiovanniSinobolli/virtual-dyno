@@ -1,7 +1,16 @@
 // Shared by both pages: styles, the header with the engine selector, and a line chart.
 const $ = id => document.getElementById(id);
-const get = u => fetch(u).then(r => r.json());
-const post = (u, b) => fetch(u, {method: 'POST', body: JSON.stringify(b || {})}).then(r => r.json());
+async function api(u, o) {
+  const r = await fetch(u, o), d = await r.json();
+  if (r.status === 503) {
+    document.body.innerHTML = '<main><div class="card"><h2>The demo is full</h2><p>Every session slot is in use right now. Try again in a few minutes.</p></div></main>';
+    throw new Error('busy');
+  }
+  if (r.status === 401) { location.reload(); throw new Error('session expired'); }  // a new session starts on reload
+  return d;
+}
+const get = u => api(u);
+const post = (u, b) => api(u, {method: 'POST', body: JSON.stringify(b || {})});
 const RUN_COLORS = ['#ff5a36', '#4da3ff', '#3ddc84', '#f5c542', '#c58bff'];
 
 document.head.insertAdjacentHTML('beforeend', `<style>
